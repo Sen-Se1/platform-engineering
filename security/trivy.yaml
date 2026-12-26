@@ -1,0 +1,12 @@
+# Configuration Trivy (filesystem & images Docker)
+severity:
+  - CRITICAL
+  - HIGH
+ignore-unfixed: true
+exit-code: 0
+format: json
+skip-dirs:
+  - node_modules
+  - .next
+  - .git
+

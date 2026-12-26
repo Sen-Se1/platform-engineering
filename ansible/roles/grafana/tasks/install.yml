@@ -1,0 +1,51 @@
+---
+# Installation et configuration de Grafana sur K3S via Helm (T3.4)
+- name: Ajouter le dépôt Helm Grafana
+  kubernetes.core.helm_repository:
+    name: grafana
+    repo_url: "{{ grafana_helm_repo_url | default('https://grafana.github.io/helm-charts') }}"
+  delegate_to: localhost
+  become: false
+
+- name: Créer le namespace Grafana
+  kubernetes.core.k8s:
+    name: "{{ grafana_namespace }}"
+    api_version: v1
+    kind: Namespace
+    state: present
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+  delegate_to: localhost
+  become: false
+
+- name: Installer ou mettre à jour Grafana via Helm
+  kubernetes.core.helm:
+    name: grafana
+    chart_ref: "{{ grafana_chart_ref }}"
+    release_namespace: "{{ grafana_namespace }}"
+    create_namespace: true
+    values_files:
+      - "{{ grafana_config_dir }}/values.yaml"
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+    wait: true
+    wait_timeout: 5m0s
+    state: present
+  delegate_to: localhost
+  become: false
+
+- name: Provisionner le dashboard Grafana applicatif (ConfigMap)
+  kubernetes.core.k8s:
+    state: present
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+    definition:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: grafana-dashboard-overview
+        namespace: "{{ grafana_namespace }}"
+        labels:
+          grafana_dashboard: "1"
+      data:
+        dashboard-overview.json: "{{ lookup('file', grafana_config_dir + '/dashboard-overview.json') }}"
+  delegate_to: localhost
+  become: false
+

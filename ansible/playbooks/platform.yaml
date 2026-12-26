@@ -1,0 +1,29 @@
+---
+# Playbook dédié : déploiement des outils plateforme sur un cluster K3S existant
+# Exécution : ansible-playbook -i inventories/hosts.ini playbooks/platform.yaml
+# Ciblé     : ansible-playbook -i inventories/hosts.ini playbooks/platform.yaml --tags argocd,harbor
+- name: Déployer les outils plateforme sur K3S via Helm
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    k3s_cluster_ready: true
+    ansible_role_staging_dir: "{{ playbook_dir }}/../generated"
+    k3s_kubeconfig_local_path: "{{ lookup('env', 'KUBECONFIG') | default(playbook_dir + '/../generated/kubeconfig', true) }}"
+  roles:
+    - role: harbor
+      tags: [harbor, platform]
+    - role: vault
+      tags: [vault, platform]
+    - role: argocd
+      tags: [argocd, platform]
+    - role: jenkins
+      tags: [jenkins, platform]
+    - role: sonarqube
+      tags: [sonarqube, platform]
+    - role: prometheus
+      tags: [prometheus, observability, platform]
+    - role: grafana
+      tags: [grafana, observability, platform]
+

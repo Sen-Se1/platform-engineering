@@ -1,0 +1,22 @@
+{
+  "name": "platform-engineering-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Frontend Next.js - Génère une Internal Developer Platform complète pour une application microservices Next.js / Express",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "next lint",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "next": "14.2.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "eslint": "8.57.0",
+    "eslint-config-next": "14.2.5"
+  }
+}

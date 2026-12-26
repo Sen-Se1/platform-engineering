@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-engineering-backend-dev
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: platform-engineering
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/environment: dev
+  annotations:
+    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: "#platform-notifications"
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: "#platform-notifications"
+    notifications.argoproj.io/subscribe.on-health-degraded.slack: "#platform-notifications"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/platform-engineering/platform-engineering.git
+    targetRevision: main
+    path: charts/backend
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform-engineering-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+

@@ -1,0 +1,16 @@
+# Configuration Checkov (IaC : Helm, Ansible, Kubernetes)
+framework:
+  - helm
+  - ansible
+  - kubernetes
+directory:
+  - charts
+  - ansible
+  - gitops
+compact: true
+quiet: true
+soft-fail: true
+output:
+  - cli
+  - sarif
+

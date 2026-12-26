@@ -1,0 +1,27 @@
+---
+# Rôle harbor : rendu des configurations Jinja2 (T3.2 ; installation en T3.4)
+- name: Créer le répertoire de configuration harbor
+  ansible.builtin.file:
+    path: "{{ harbor_config_dir }}"
+    state: directory
+    mode: '0755'
+  when: ansible_connection == 'local'
+
+- name: Rendu de values.yaml (harbor)
+  ansible.builtin.template:
+    src: values.yaml.j2
+    dest: "{{ harbor_config_dir }}/values.yaml"
+    mode: '0644'
+  when: ansible_connection == 'local'
+  notify: Helm upgrade or install release
+  vars:
+    helm_release_name: harbor
+    helm_chart_ref: "{{ harbor_chart_ref }}"
+    helm_release_namespace: "{{ harbor_namespace }}"
+    helm_values_files:
+      - "{{ harbor_config_dir }}/values.yaml"
+
+- name: Installer et configurer Harbor sur K3S
+  ansible.builtin.include_tasks: install.yml
+  when: k3s_cluster_ready | default(false) | bool
+  tags: [harbor, install]

@@ -1,0 +1,8 @@
+---
+# Collections Ansible requises : ansible-galaxy install -r ansible/requirements.yml
+collections:
+  - name: ansible.posix
+  - name: community.general
+  - name: community.docker
+  - name: kubernetes.core
+  - name: prometheus.prometheus

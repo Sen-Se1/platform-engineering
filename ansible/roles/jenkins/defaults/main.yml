@@ -1,0 +1,6 @@
+---
+# Valeurs par défaut du rôle jenkins (T3.2 ; déploiement en T3.4)
+jenkins_namespace: jenkins
+jenkins_chart_ref: jenkins/jenkins
+jenkins_admin_user: admin
+jenkins_service_type: ClusterIP

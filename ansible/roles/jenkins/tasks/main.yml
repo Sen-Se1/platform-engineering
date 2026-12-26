@@ -1,0 +1,27 @@
+---
+# Rôle jenkins : rendu des configurations Jinja2 (T3.2 ; installation en T3.4)
+- name: Créer le répertoire de configuration jenkins
+  ansible.builtin.file:
+    path: "{{ jenkins_config_dir }}"
+    state: directory
+    mode: '0755'
+  when: ansible_connection == 'local'
+
+- name: Rendu de values.yaml (jenkins)
+  ansible.builtin.template:
+    src: values.yaml.j2
+    dest: "{{ jenkins_config_dir }}/values.yaml"
+    mode: '0644'
+  when: ansible_connection == 'local'
+  notify: Helm upgrade or install release
+  vars:
+    helm_release_name: jenkins
+    helm_chart_ref: "{{ jenkins_chart_ref }}"
+    helm_release_namespace: "{{ jenkins_namespace }}"
+    helm_values_files:
+      - "{{ jenkins_config_dir }}/values.yaml"
+
+- name: Installer et configurer Jenkins sur K3S
+  ansible.builtin.include_tasks: install.yml
+  when: k3s_cluster_ready | default(false) | bool
+  tags: [jenkins, install]

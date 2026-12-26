@@ -1,0 +1,4 @@
+---
+# Variables internes du rôle k3s
+k3s_service_server: k3s-server
+k3s_service_agent: k3s-agent

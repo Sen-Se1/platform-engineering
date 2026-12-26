@@ -1,0 +1,82 @@
+---
+# Handlers génériques partagés par les rôles (T3.2)
+# Importés depuis chaque rôle via :
+#   - ansible.builtin.import_tasks: "{{ role_path }}/../../handlers/main.yml"
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+  become: true
+  when: ansible_connection != 'local'
+
+- name: Reload sysctl
+  ansible.builtin.command: sysctl --system
+  changed_when: false
+  become: true
+  when: ansible_connection != 'local'
+
+- name: Restart containerd
+  ansible.builtin.systemd:
+    name: containerd
+    state: restarted
+    enabled: true
+  become: true
+  when: ansible_connection != 'local'
+
+- name: Restart k3s server
+  ansible.builtin.systemd:
+    name: k3s-server
+    state: restarted
+    enabled: true
+  become: true
+  when:
+    - ansible_connection != 'local'
+    - k3s_node_role | default('server') == 'server'
+
+- name: Restart k3s agent
+  ansible.builtin.systemd:
+    name: k3s-agent
+    state: restarted
+    enabled: true
+  become: true
+  when:
+    - ansible_connection != 'local'
+    - k3s_node_role | default('agent') == 'agent'
+
+- name: Restart configured service
+  ansible.builtin.systemd:
+    name: "{{ service_name }}"
+    state: restarted
+    enabled: true
+  become: true
+  when:
+    - ansible_connection != 'local'
+    - service_name is defined
+
+- name: Apply Kubernetes manifest
+  kubernetes.core.k8s:
+    state: present
+    definition: "{{ manifest_definition }}"
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+  become: false
+  delegate_to: localhost
+  run_once: true
+  when:
+    - manifest_definition is defined
+    - k3s_cluster_ready | default(false) | bool
+
+- name: Helm upgrade or install release
+  kubernetes.core.helm:
+    name: "{{ helm_release_name }}"
+    chart_ref: "{{ helm_chart_ref }}"
+    release_namespace: "{{ helm_release_namespace }}"
+    create_namespace: true
+    values_files: "{{ helm_values_files | default([]) }}"
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+    state: present
+  become: false
+  delegate_to: localhost
+  run_once: true
+  when:
+    - helm_release_name is defined
+    - helm_chart_ref is defined
+    - k3s_cluster_ready | default(false) | bool

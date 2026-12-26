@@ -1,0 +1,7 @@
+# Miroirs de registre containerd pour K3S (T3.2/T3.3)
+mirrors:
+{% for mirror in k3s_registry_mirrors | default([]) %}
+  "{{ mirror }}":
+    endpoint:
+      - "https://{{ mirror }}"
+{% endfor %}

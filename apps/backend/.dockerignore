@@ -1,0 +1,19 @@
+node_modules
+.git
+.env
+.env.*
+!.env.example
+npm-debug.log*
+coverage
+.DS_Store
+README.md
+test
+
+# CI / tooling / docker
+.gitignore
+.editorconfig
+.github/
+.gitlab-ci.yml
+Dockerfile
+.dockerignore
+tests/

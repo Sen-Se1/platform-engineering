@@ -1,0 +1,163 @@
+# Pipeline GitLab CI/CD — platform-engineering
+stages:
+  - quality
+  - sonar
+  - security
+  - build
+  - deploy
+  - notify
+
+variables:
+  APP_NAME: "platform-engineering"
+  ENVIRONMENT: "dev"
+  HARBOR_HOST: "harbor.local"
+  HARBOR_PROJECT: "platform-engineering"
+  IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+  SLACK_CHANNEL: "#platform-notifications"
+  DOCKER_TLS_CERTDIR: ""
+
+# Variables/secrets protégés à configurer dans GitLab CI/CD Settings :
+#   HARBOR_USERNAME, HARBOR_PASSWORD, SONAR_HOST_URL, SONAR_TOKEN,
+#   VAULT_ADDR, VAULT_TOKEN, SNYK_TOKEN, GITGUARDIAN_API_KEY,
+#   GITOPS_TOKEN, SLACK_WEBHOOK_URL
+
+.node_job:
+  image: node:20-alpine
+  cache:
+    key: ${CI_JOB_NAME}-${CI_COMMIT_REF_SLUG}
+    paths:
+      - apps/frontend/node_modules/
+      - apps/backend/node_modules/
+
+lint_test_frontend:
+  extends: .node_job
+  stage: quality
+  script:
+    - cd apps/frontend
+    - npm ci || npm install
+    - npm run lint --if-present
+    - npm test --if-present
+    - npm run build --if-present
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - apps/frontend/coverage/
+      - apps/frontend/test-results/
+
+lint_test_backend:
+  extends: .node_job
+  stage: quality
+  script:
+    - cd apps/backend
+    - npm ci || npm install
+    - npm run lint --if-present
+    - npm test --if-present
+    - npm run build --if-present
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - apps/backend/coverage/
+      - apps/backend/test-results/
+
+sonarqube_scan:
+  stage: sonar
+  image:
+    name: sonarsource/sonar-scanner-cli:latest
+    entrypoint: [""]
+  script:
+    - |
+      sonar-scanner \
+        -Dsonar.projectKey=${APP_NAME} \
+        -Dsonar.sources=apps/frontend,apps/backend \
+        -Dsonar.host.url=${SONAR_HOST_URL} \
+        -Dsonar.login=${SONAR_TOKEN}
+  allow_failure: true
+
+trivy_fs_scan:
+  stage: security
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  script:
+    - trivy fs --format json --output trivy-fs-report.json --severity CRITICAL,HIGH --exit-code 0 .
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - trivy-fs-report.json
+
+checkov_scan:
+  stage: security
+  image: bridgecrew/checkov:latest
+  script:
+    - checkov -d . --framework helm,ansible,kubernetes -o cli -o sarif --output-file-path console,checkov-report.sarif || true
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - checkov-report.sarif
+
+gitguardian_scan:
+  stage: security
+  image: gitguardian/ggshield:latest
+  script:
+    - if [ -n "$GITGUARDIAN_API_KEY" ]; then ggshield secret scan ci || true; fi
+  allow_failure: true
+
+snyk_scan:
+  stage: security
+  image: node:20-alpine
+  script:
+    - if [ -n "$SNYK_TOKEN" ]; then npx snyk test --all-projects --json-file-output=snyk-report.json || true; fi
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - snyk-report.json
+  allow_failure: true
+
+build_push_images:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+  script:
+    - echo "$HARBOR_PASSWORD" | docker login "$HARBOR_HOST" -u "$HARBOR_USERNAME" --password-stdin
+    - |
+      for svc in frontend backend; do
+        IMG="${HARBOR_HOST}/${HARBOR_PROJECT}/${APP_NAME}-${svc}"
+        docker build -t "${IMG}:${IMAGE_TAG}" -t "${IMG}:latest" "apps/${svc}"
+        docker push "${IMG}:${IMAGE_TAG}"
+        docker push "${IMG}:latest"
+      done
+
+deploy_gitops:
+  stage: deploy
+  image: alpine/git:latest
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - |
+      sed -i "s|tag: .*|tag: \"${IMAGE_TAG}\"|" charts/frontend/values-${ENVIRONMENT}.yaml || true
+      sed -i "s|tag: .*|tag: \"${IMAGE_TAG}\"|" charts/backend/values-${ENVIRONMENT}.yaml || true
+      git config user.name "platform-ci"
+      git config user.email "ci@platform.local"
+      git add charts/frontend/values-*.yaml charts/backend/values-*.yaml || true
+      git diff --cached --quiet || (git commit -m "chore(gitops): bump ${APP_NAME} image to ${IMAGE_TAG}" && git push "https://oauth2:${GITOPS_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" HEAD:main)
+
+notify_slack:
+  stage: notify
+  image: curlimages/curl:latest
+  when: always
+  script:
+    - |
+      if [ -n "$SLACK_WEBHOOK_URL" ]; then
+        curl -s -X POST -H 'Content-type: application/json' \
+          --data "{\"channel\":\"${SLACK_CHANNEL}\",\"text\":\"GitLab CI ${APP_NAME} (${ENVIRONMENT}) — ${CI_JOB_STATUS} — commit ${IMAGE_TAG}\"}" \
+          "$SLACK_WEBHOOK_URL"
+      fi
+

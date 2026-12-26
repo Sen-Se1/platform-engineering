@@ -1,0 +1,37 @@
+---
+# Rôle vault : rendu des configurations Jinja2 (T3.2 ; installation en T3.4)
+- name: Créer le répertoire de configuration vault
+  ansible.builtin.file:
+    path: "{{ vault_config_dir }}"
+    state: directory
+    mode: '0755'
+  when: ansible_connection == 'local'
+
+- name: Rendu de values.yaml (vault)
+  ansible.builtin.template:
+    src: values.yaml.j2
+    dest: "{{ vault_config_dir }}/values.yaml"
+    mode: '0644'
+  when: ansible_connection == 'local'
+  notify: Helm upgrade or install release
+  vars:
+    helm_release_name: vault
+    helm_chart_ref: "{{ vault_chart_ref }}"
+    helm_release_namespace: "{{ vault_namespace }}"
+    helm_values_files:
+      - "{{ vault_config_dir }}/values.yaml"
+
+- name: Rendu de policy.hcl (vault)
+  ansible.builtin.template:
+    src: policy.hcl.j2
+    dest: "{{ vault_config_dir }}/policy.hcl"
+    mode: '0644'
+  when: ansible_connection == 'local'
+  notify: Apply Kubernetes manifest
+  vars:
+    manifest_definition: "{{ lookup('template', 'policy.hcl.j2') }}"
+
+- name: Installer et configurer Vault sur K3S
+  ansible.builtin.include_tasks: install.yml
+  when: k3s_cluster_ready | default(false) | bool
+  tags: [vault, install]

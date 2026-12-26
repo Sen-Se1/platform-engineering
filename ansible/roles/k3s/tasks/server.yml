@@ -1,0 +1,103 @@
+---
+# Installation et configuration du nœud master K3S (T3.3)
+- name: Créer le répertoire de configuration K3S sur le master
+  ansible.builtin.file:
+    path: "{{ k3s_config_dir }}"
+    state: directory
+    mode: '0755'
+  become: true
+
+- name: Déployer la configuration des registres containerd sur le master
+  ansible.builtin.template:
+    src: registries.yaml.j2
+    dest: "{{ k3s_config_dir }}/registries.yaml"
+    mode: '0644'
+  become: true
+  notify: Restart k3s server
+
+- name: Déployer le fichier d'environnement k3s-server
+  ansible.builtin.template:
+    src: k3s-server.env.j2
+    dest: "{{ k3s_config_dir }}/k3s-server.env"
+    mode: '0600'
+  become: true
+  notify: Restart k3s server
+
+- name: Vérifier si K3S est déjà installé sur le master
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: k3s_binary
+
+- name: Télécharger le script d'installation K3S
+  ansible.builtin.get_url:
+    url: "{{ k3s_install_script_url }}"
+    dest: /tmp/k3s-install.sh
+    mode: '0700'
+  when: not k3s_binary.stat.exists
+  become: true
+
+- name: Installer et démarrer le serveur K3S sur le master
+  ansible.builtin.command:
+    cmd: /tmp/k3s-install.sh
+  environment:
+    INSTALL_K3S_CHANNEL: "{{ k3s_install_channel }}"
+    INSTALL_K3S_EXEC: >-
+      server
+      --write-kubeconfig-mode {{ k3s_kubeconfig_mode }}
+      --tls-san {{ k3s_server_host }}
+      {% for comp in k3s_disable %}--disable {{ comp }} {% endfor %}
+    K3S_TOKEN: "{{ k3s_node_token | default(omit) }}"
+  when: not k3s_binary.stat.exists
+  become: true
+
+- name: S'assurer que le service k3s-server est actif et activé au démarrage
+  ansible.builtin.systemd:
+    name: "{{ k3s_service_server }}"
+    state: started
+    enabled: true
+  become: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Attendre que l'API server K3S soit joignable
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ k3s_server_port }}"
+    timeout: 180
+  when: not ansible_check_mode
+
+- name: Attendre la création du token de jointure
+  ansible.builtin.wait_for:
+    path: "{{ k3s_node_token_path }}"
+    timeout: 120
+  when: not ansible_check_mode
+
+- name: Lire le token de jointure du cluster
+  ansible.builtin.slurp:
+    src: "{{ k3s_node_token_path }}"
+  register: k3s_slurped_token
+  become: true
+  when: not ansible_check_mode
+
+- name: Stocker le token de jointure en fait Ansible
+  ansible.builtin.set_fact:
+    k3s_cluster_token: "{{ k3s_slurped_token.content | b64decode | trim }}"
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Récupérer le kubeconfig depuis le master
+  ansible.builtin.fetch:
+    src: "{{ k3s_kubeconfig_remote_path }}"
+    dest: "{{ k3s_kubeconfig_local_path }}"
+    flat: true
+  become: true
+  when: not ansible_check_mode
+
+- name: Mettre à jour l'endpoint API dans le kubeconfig local
+  ansible.builtin.replace:
+    path: "{{ k3s_kubeconfig_local_path }}"
+    regexp: 'https://127\.0\.0\.1:{{ k3s_server_port }}'
+    replace: "https://{{ k3s_server_host }}:{{ k3s_server_port }}"
+  delegate_to: localhost
+  become: false
+  when: not ansible_check_mode
+

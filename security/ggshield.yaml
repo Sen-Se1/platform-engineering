@@ -1,0 +1,10 @@
+# Configuration GitGuardian (détection de secrets)
+version: 2
+secret:
+  ignored_paths:
+    - "**/*.example"
+    - "**/*.md"
+    - "**/tests/**"
+  show_secrets: false
+exit_zero: false
+

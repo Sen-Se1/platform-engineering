@@ -1,0 +1,6 @@
+---
+# Valeurs par défaut du rôle grafana (T3.2 ; déploiement en T3.4)
+grafana_namespace: monitoring
+grafana_chart_ref: grafana/grafana
+grafana_datasource: Prometheus
+grafana_admin_user: admin

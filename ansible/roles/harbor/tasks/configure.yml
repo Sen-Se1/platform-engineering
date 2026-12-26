@@ -1,0 +1,52 @@
+---
+# Configuration automatique Harbor via API v2.0 (T7.2)
+# Active quand harbor_configure_api: true et que Harbor est accessible
+- name: Créer le projet Harbor pour l'application
+  ansible.builtin.uri:
+    url: "{{ harbor_scheme | default('http') }}://{{ harbor_host }}/api/v2.0/projects"
+    method: POST
+    user: admin
+    password: "{{ harbor_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      project_name: "{{ harbor_project | default(app_name) }}"
+      public: "{{ harbor_project_public | default(false) | bool }}"
+      metadata:
+        auto_scan: "true"
+        severity: "high"
+    status_code: [201, 409]
+    validate_certs: "{{ harbor_validate_certs | default(false) | bool }}"
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Créer le compte robot CI/CD Harbor (push/pull)
+  ansible.builtin.uri:
+    url: "{{ harbor_scheme | default('http') }}://{{ harbor_host }}/api/v2.0/robots"
+    method: POST
+    user: admin
+    password: "{{ harbor_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      name: "{{ harbor_robot_name | default(app_name + '-ci') }}"
+      level: project
+      duration: 365
+      permissions:
+        - kind: project
+          namespace: "{{ harbor_project | default(app_name) }}"
+          access:
+            - resource: repository
+              action: pull
+            - resource: repository
+              action: push
+            - resource: artifact
+              action: read
+    status_code: [201, 409]
+    validate_certs: "{{ harbor_validate_certs | default(false) | bool }}"
+  register: harbor_robot_result
+  delegate_to: localhost
+  become: false
+  no_log: true
+

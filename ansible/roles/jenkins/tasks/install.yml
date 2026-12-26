@@ -1,0 +1,34 @@
+---
+# Installation et configuration de Jenkins sur K3S via Helm (T3.4)
+- name: Ajouter le dépôt Helm Jenkins
+  kubernetes.core.helm_repository:
+    name: jenkins
+    repo_url: "{{ jenkins_helm_repo_url | default('https://charts.jenkins.io') }}"
+  delegate_to: localhost
+  become: false
+
+- name: Créer le namespace Jenkins
+  kubernetes.core.k8s:
+    name: "{{ jenkins_namespace }}"
+    api_version: v1
+    kind: Namespace
+    state: present
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+  delegate_to: localhost
+  become: false
+
+- name: Installer ou mettre à jour Jenkins via Helm
+  kubernetes.core.helm:
+    name: jenkins
+    chart_ref: "{{ jenkins_chart_ref }}"
+    release_namespace: "{{ jenkins_namespace }}"
+    create_namespace: true
+    values_files:
+      - "{{ jenkins_config_dir }}/values.yaml"
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+    wait: true
+    wait_timeout: 10m0s
+    state: present
+  delegate_to: localhost
+  become: false
+

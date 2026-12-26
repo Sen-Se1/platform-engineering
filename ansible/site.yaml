@@ -1,0 +1,72 @@
+---
+# Playbook principal : déploiement complet de la plateforme (T3.5)
+# Exécution complète : ansible-playbook -i inventories/hosts.ini site.yaml
+# Dry-run config     : ansible-playbook -i inventories/hosts.ini site.yaml --tags config
+# Ciblé par outil    : ansible-playbook -i inventories/hosts.ini site.yaml --tags argocd
+- name: Rendre les configurations Jinja2 des outils sur le contrôleur
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  tags: [always, config]
+  roles:
+    - role: common
+      tags: [common, config]
+    - role: k3s
+      tags: [k3s, config]
+    - role: argocd
+      tags: [argocd, config]
+    - role: jenkins
+      tags: [jenkins, config]
+    - role: harbor
+      tags: [harbor, config]
+    - role: prometheus
+      tags: [prometheus, config]
+    - role: grafana
+      tags: [grafana, config]
+    - role: vault
+      tags: [vault, config]
+    - role: sonarqube
+      tags: [sonarqube, config]
+
+- name: Vérifier la connectivité du cluster K3S (3 nœuds)
+  hosts: k3s_cluster
+  gather_facts: true
+  tags: [always, check]
+  tasks:
+    - name: Ping des nœuds K3S
+      ansible.builtin.ping:
+
+- name: Déployer le cluster K3S (1 master + 2 workers)
+  hosts: k3s_cluster
+  gather_facts: true
+  tags: [k3s]
+  roles:
+    - role: common
+      tags: [common]
+    - role: k3s
+      tags: [k3s]
+
+- name: Déployer les outils plateforme sur K3S via Helm
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  tags: [platform, tools]
+  vars:
+    k3s_cluster_ready: true
+  roles:
+    - role: harbor
+      tags: [harbor, platform, tools]
+    - role: vault
+      tags: [vault, platform, tools]
+    - role: argocd
+      tags: [argocd, platform, tools]
+    - role: jenkins
+      tags: [jenkins, platform, tools]
+    - role: sonarqube
+      tags: [sonarqube, platform, tools]
+    - role: prometheus
+      tags: [prometheus, observability, platform, tools]
+    - role: grafana
+      tags: [grafana, observability, platform, tools]

@@ -1,0 +1,11 @@
+site_name: platform-engineering — Documentation technique
+site_description: Génère une Internal Developer Platform complète pour une application microservices Next.js / Express
+docs_dir: docs
+nav:
+  - Accueil: index.md
+  - Architecture: architecture.md
+  - Utilisation de la plateforme: usage.md
+  - Sécurité, Vault et SonarQube: security.md
+  - Observabilité et GitOps: observability-gitops.md
+plugins:
+  - techdocs-core

@@ -1,0 +1,10 @@
+# Values Helm Harbor — {{ app_name }} (T3.2/T3.4)
+externalURL: https://{{ harbor_host }}
+harborAdminPassword: "{{ vault_harbor_admin_password | default(lookup('env', 'HARBOR_ADMIN_PASSWORD') | default('', true), true) }}"
+persistence:
+  enabled: true
+  resourcePolicy: "keep"
+  storageClass: "{{ harbor_storage_class }}"
+core:
+  service:
+    type: ClusterIP

@@ -1,0 +1,4 @@
+# Policy Vault KV v2 pour {{ app_name }}/{{ app_environment }} (T3.2/T3.4)
+path "{{ vault_secret_path_prefix }}/*" {
+  capabilities = ["create", "read", "update", "delete", "list"]
+}

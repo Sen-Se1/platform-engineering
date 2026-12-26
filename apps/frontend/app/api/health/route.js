@@ -1,0 +1,7 @@
+export async function GET() {
+  return Response.json({
+    status: 'ok',
+    service: process.env.NEXT_PUBLIC_APP_NAME || 'frontend',
+    timestamp: new Date().toISOString(),
+  });
+}

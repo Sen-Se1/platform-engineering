@@ -1,0 +1,16 @@
+# ServiceMonitor pour les composants de {{ app_name }} (T3.2/T3.4)
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ app_name }}-services
+  namespace: {{ prometheus_namespace }}
+  labels:
+    app.kubernetes.io/part-of: {{ app_name }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: {{ app_name }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

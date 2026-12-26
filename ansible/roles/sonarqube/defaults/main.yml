@@ -1,0 +1,7 @@
+---
+# Valeurs par défaut du rôle sonarqube (T3.2 ; déploiement en T3.4)
+sonarqube_namespace: sonarqube
+sonarqube_chart_ref: sonarsource/sonarqube
+sonarqube_edition: community
+sonarqube_url: "{{ lookup('env', 'SONAR_HOST_URL') | default('http://sonarqube-sonarqube.sonarqube.svc.cluster.local:9000', true) }}"
+sonarqube_admin_password: "{{ vault_sonarqube_admin_password | default(lookup('env', 'SONARQUBE_ADMIN_PASSWORD') | default('', true), true) }}"

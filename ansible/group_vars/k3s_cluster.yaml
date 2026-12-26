@@ -1,0 +1,17 @@
+---
+# Variables du cluster K3S (3 nœuds : 1 master + 2 workers) — T3.1 / T3.3
+k3s_version: v1.30.6+k3s1
+k3s_cluster_cidr: 10.42.0.0/16
+k3s_service_cidr: 10.43.0.0/16
+k3s_containerd_runtime: true
+
+# namespaces plateforme créés par les rôles (T3.2+)
+platform_namespaces:
+  - argocd
+  - harbor
+  - jenkins
+  - monitoring
+  - vault
+  - sonarqube
+  - observability
+  - platform-engineering-dev

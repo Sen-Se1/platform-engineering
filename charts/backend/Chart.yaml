@@ -1,0 +1,14 @@
+apiVersion: v2
+name: platform-engineering-backend
+description: Chart Helm pour le microservice backend Express (platform-engineering)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - express
+  - backend
+  - api
+  - platform-engineering
+maintainers:
+  - name: user:development/guest
+

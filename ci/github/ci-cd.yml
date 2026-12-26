@@ -1,0 +1,231 @@
+name: CI/CD — platform-engineering
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  APP_NAME: platform-engineering
+  ENVIRONMENT: dev
+  HARBOR_HOST: harbor.local
+  HARBOR_PROJECT: platform-engineering
+  IMAGE_TAG: ${{ github.sha }}
+  FRONTEND_IMAGE: harbor.local/platform-engineering/platform-engineering-frontend
+  BACKEND_IMAGE: harbor.local/platform-engineering/platform-engineering-backend
+  SLACK_CHANNEL: "#platform-notifications"
+
+jobs:
+  lint-and-test:
+    name: Qualité (lint, test, build)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [frontend, backend]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/${{ matrix.service }}/package.json
+
+      - name: Install dependencies
+        working-directory: apps/${{ matrix.service }}
+        run: npm ci || npm install
+
+      - name: Lint
+        working-directory: apps/${{ matrix.service }}
+        run: npm run lint --if-present
+
+      - name: Unit tests
+        working-directory: apps/${{ matrix.service }}
+        run: npm test --if-present
+
+      - name: Build production
+        working-directory: apps/${{ matrix.service }}
+        run: npm run build --if-present
+
+      - name: Upload build/test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.service }}-reports
+          path: |
+            apps/${{ matrix.service }}/coverage
+            apps/${{ matrix.service }}/test-results
+          if-no-files-found: ignore
+
+  sonarqube:
+    name: Analyse SonarQube
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: SonarQube Scan (frontend & backend)
+        uses: SonarSource/sonarqube-scan-action@v2
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        with:
+          args: >
+            -Dsonar.projectKey=platform-engineering
+            -Dsonar.sources=apps/frontend,apps/backend
+            -Dsonar.qualitygate.wait=true
+
+  security-scans:
+    name: Scans sécurité (shift-left)
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: GitGuardian secret scan
+        continue-on-error: true
+        uses: GitGuardian/ggshield-action@v1
+        env:
+          GITGUARDIAN_API_KEY: ${{ secrets.GITGUARDIAN_API_KEY }}
+
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: json
+          output: trivy-fs-report.json
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+
+      - name: Checkov IaC scan (Helm & Ansible)
+        continue-on-error: true
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: .
+          framework: helm,ansible,kubernetes
+          output_format: cli,sarif
+          output_file_path: console,checkov-report.sarif
+
+      - name: Snyk dependency scan
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          if [ -n "$SNYK_TOKEN" ]; then
+            npx snyk test --all-projects --json-file-output=snyk-report.json || true
+          fi
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports
+          path: |
+            trivy-fs-report.json
+            checkov-report.sarif
+            snyk-report.json
+          if-no-files-found: ignore
+
+  build-and-push:
+    name: Build & Push Docker → Harbor
+    runs-on: ubuntu-latest
+    needs: [lint-and-test, security-scans]
+    if: github.event_name == 'push'
+    strategy:
+      matrix:
+        service: [frontend, backend]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Retrieve secrets from Vault (optional)
+        if: env.VAULT_ADDR != ''
+        env:
+          VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
+          VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
+        run: |
+          echo "Vault path: secret/data/platform/${APP_NAME}/${ENVIRONMENT}/${{ matrix.service }}"
+
+      - name: Login to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.HARBOR_HOST }}
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/${{ matrix.service }}
+          push: true
+          tags: |
+            ${{ env.HARBOR_HOST }}/${{ env.HARBOR_PROJECT }}/${{ env.APP_NAME }}-${{ matrix.service }}:${{ env.IMAGE_TAG }}
+            ${{ env.HARBOR_HOST }}/${{ env.HARBOR_PROJECT }}/${{ env.APP_NAME }}-${{ matrix.service }}:latest
+
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: "${{ env.HARBOR_HOST }}/${{ env.HARBOR_PROJECT }}/${{ env.APP_NAME }}-${{ matrix.service }}:${{ env.IMAGE_TAG }}"
+          format: json
+          output: trivy-image-${{ matrix.service }}.json
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+
+      - name: Upload Trivy image report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-image-${{ matrix.service }}
+          path: trivy-image-${{ matrix.service }}.json
+
+  deploy-gitops:
+    name: Trigger GitOps (ArgoCD)
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITOPS_TOKEN }}
+
+      - name: Update image tags in Helm values
+        run: |
+          sed -i "s|tag: .*|tag: \"${IMAGE_TAG}\"|" charts/frontend/values-${ENVIRONMENT}.yaml || true
+          sed -i "s|tag: .*|tag: \"${IMAGE_TAG}\"|" charts/backend/values-${ENVIRONMENT}.yaml || true
+
+      - name: Commit and push GitOps update
+        run: |
+          git config user.name "platform-ci"
+          git config user.email "ci@platform.local"
+          git add charts/frontend/values-*.yaml charts/backend/values-*.yaml || true
+          git diff --cached --quiet || (git commit -m "chore(gitops): bump ${APP_NAME} image to ${IMAGE_TAG}" && git push)
+
+  notify-slack:
+    name: Notification Slack
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [lint-and-test, security-scans, build-and-push, deploy-gitops]
+    steps:
+      - name: Send Slack notification
+        if: env.SLACK_WEBHOOK_URL != ''
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          curl -s -X POST -H 'Content-type: application/json' \
+            --data "{\"channel\":\"${SLACK_CHANNEL}\",\"text\":\"CI/CD ${APP_NAME} (${ENVIRONMENT}) — ${{ job.status }} — commit ${IMAGE_TAG}\"}" \
+            "${SLACK_WEBHOOK_URL}"

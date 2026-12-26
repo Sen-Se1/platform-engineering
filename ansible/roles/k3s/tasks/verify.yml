@@ -1,0 +1,54 @@
+---
+# Vérification de l'état du cluster K3S et de l'accès kubectl (T3.3)
+- name: Vérifier que tous les nœuds du cluster sont Ready
+  ansible.builtin.command:
+    cmd: kubectl get nodes --no-headers
+  environment:
+    KUBECONFIG: "{{ k3s_kubeconfig_local_path }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: k3s_nodes_status
+  until: >-
+    k3s_nodes_status.rc == 0 and
+    (k3s_nodes_status.stdout_lines | length) >= (groups['k3s_cluster'] | default([]) | length) and
+    (k3s_nodes_status.stdout_lines | reject('search', '\sReady\s') | list | length) == 0
+  retries: "{{ k3s_wait_ready_retries }}"
+  delay: "{{ k3s_wait_ready_delay }}"
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Lister les nœuds du cluster K3S
+  ansible.builtin.command:
+    cmd: kubectl get nodes -o wide
+  environment:
+    KUBECONFIG: "{{ k3s_kubeconfig_local_path }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: k3s_nodes_wide
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Vérifier les pods système kube-system
+  ansible.builtin.command:
+    cmd: kubectl get pods -n kube-system
+  environment:
+    KUBECONFIG: "{{ k3s_kubeconfig_local_path }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: k3s_system_pods
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Afficher le résumé d'état du cluster K3S
+  ansible.builtin.debug:
+    msg:
+      - "Nœuds K3S :"
+      - "{{ k3s_nodes_wide.stdout_lines | default([]) }}"
+      - "Pods kube-system :"
+      - "{{ k3s_system_pods.stdout_lines | default([]) }}"
+  run_once: true
+  when: not ansible_check_mode
+

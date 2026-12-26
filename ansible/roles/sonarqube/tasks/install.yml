@@ -1,0 +1,38 @@
+---
+# Installation et configuration de SonarQube sur K3S via Helm (T3.4)
+- name: Ajouter le dépôt Helm SonarQube
+  kubernetes.core.helm_repository:
+    name: sonarsource
+    repo_url: "{{ sonarqube_helm_repo_url | default('https://SonarSource.github.io/helm-chart-sonarqube') }}"
+  delegate_to: localhost
+  become: false
+
+- name: Créer le namespace SonarQube
+  kubernetes.core.k8s:
+    name: "{{ sonarqube_namespace }}"
+    api_version: v1
+    kind: Namespace
+    state: present
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+  delegate_to: localhost
+  become: false
+
+- name: Installer ou mettre à jour SonarQube via Helm
+  kubernetes.core.helm:
+    name: sonarqube
+    chart_ref: "{{ sonarqube_chart_ref }}"
+    release_namespace: "{{ sonarqube_namespace }}"
+    create_namespace: true
+    values_files:
+      - "{{ sonarqube_config_dir }}/values.yaml"
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+    wait: true
+    wait_timeout: 10m0s
+    state: present
+  delegate_to: localhost
+  become: false
+
+- name: Configurer les projets et tokens SonarQube via API
+  ansible.builtin.include_tasks: configure.yml
+  when: sonarqube_configure_api | default(false) | bool
+

@@ -1,0 +1,14 @@
+1. Frontend déployé : {{ include "frontend.fullname" . }}
+{{- if .Values.ingress.enabled }}
+   URL(s) Ingress :
+{{- range $host := .Values.ingress.hosts }}
+  {{- range .paths }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}{{ .path }}
+  {{- end }}
+{{- end }}
+{{- else }}
+   Accès local :
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "frontend.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+   Puis ouvrir : http://127.0.0.1:{{ .Values.service.port }}
+{{- end }}
+

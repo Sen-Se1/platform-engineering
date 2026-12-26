@@ -1,0 +1,19 @@
+# Application ArgoCD générée (T3.2/T3.4)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ app_name }}-gitops
+  namespace: {{ argocd_namespace }}
+spec:
+  project: default
+  source:
+    repoURL: {{ argocd_repo_url }}
+    targetRevision: {{ argocd_target_revision }}
+    path: {{ argocd_apps_path }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ app_namespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: {{ argocd_auto_sync | lower }}

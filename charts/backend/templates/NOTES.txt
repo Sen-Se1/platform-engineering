@@ -1,0 +1,7 @@
+1. Backend déployé : {{ include "backend.fullname" . }}
+   Service interne : http://{{ include "backend.fullname" . }}:{{ .Values.service.port }}
+   Endpoint de santé : /health
+   Accès local :
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "backend.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+   Puis tester : curl http://127.0.0.1:{{ .Values.service.port }}/health
+

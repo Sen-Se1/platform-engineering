@@ -1,0 +1,9 @@
+# Values Helm Jenkins — {{ app_name }} (T3.2/T3.4)
+controller:
+  adminUser: {{ jenkins_admin_user }}
+  installPlugins:
+    - kubernetes
+    - git
+    - pipeline
+  service:
+    type: {{ jenkins_service_type }}

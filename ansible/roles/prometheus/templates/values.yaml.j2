@@ -1,0 +1,9 @@
+# Values Helm Prometheus (kube-prometheus-stack) — {{ app_name }} (T3.2/T3.4)
+prometheus:
+  prometheusSpec:
+    retention: {{ prometheus_retention }}
+    serviceMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorNamespaceSelector: {}
+    serviceMonitorSelector: {}
+grafana:
+  enabled: false

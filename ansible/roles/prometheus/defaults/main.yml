@@ -1,0 +1,8 @@
+---
+# Valeurs par défaut du rôle prometheus (T3.2 ; déploiement en T3.4)
+prometheus_namespace: monitoring
+prometheus_chart_ref: prometheus-community/kube-prometheus-stack
+prometheus_retention: 15d
+prometheus_service_monitors:
+  - "{{ app_name }}-frontend"
+  - "{{ app_name }}-backend"

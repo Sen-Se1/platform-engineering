@@ -1,0 +1,66 @@
+---
+# Jointure des nœuds workers K3S (T3.3)
+- name: Récupérer le token de jointure depuis le master
+  ansible.builtin.set_fact:
+    k3s_node_token: "{{ hostvars[groups['masters'][0]]['k3s_cluster_token'] | default(k3s_node_token | default('')) }}"
+  no_log: true
+  when:
+    - "'masters' in groups"
+    - groups['masters'] | length > 0
+
+- name: Créer le répertoire de configuration K3S sur le worker
+  ansible.builtin.file:
+    path: "{{ k3s_config_dir }}"
+    state: directory
+    mode: '0755'
+  become: true
+
+- name: Déployer la configuration des registres containerd sur le worker
+  ansible.builtin.template:
+    src: registries.yaml.j2
+    dest: "{{ k3s_config_dir }}/registries.yaml"
+    mode: '0644'
+  become: true
+  notify: Restart k3s agent
+
+- name: Déployer le fichier d'environnement k3s-agent
+  ansible.builtin.template:
+    src: k3s-agent.env.j2
+    dest: "{{ k3s_config_dir }}/k3s-agent.env"
+    mode: '0600'
+  become: true
+  notify: Restart k3s agent
+
+- name: Vérifier si K3S agent est déjà installé sur le worker
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: k3s_agent_binary
+
+- name: Télécharger le script d'installation K3S sur le worker
+  ansible.builtin.get_url:
+    url: "{{ k3s_install_script_url }}"
+    dest: /tmp/k3s-install.sh
+    mode: '0700'
+  when: not k3s_agent_binary.stat.exists
+  become: true
+
+- name: Installer et joindre le worker au cluster K3S
+  ansible.builtin.command:
+    cmd: /tmp/k3s-install.sh
+  environment:
+    INSTALL_K3S_CHANNEL: "{{ k3s_install_channel }}"
+    INSTALL_K3S_EXEC: "agent"
+    K3S_URL: "https://{{ k3s_server_host }}:{{ k3s_server_port }}"
+    K3S_TOKEN: "{{ k3s_node_token }}"
+  when: not k3s_agent_binary.stat.exists
+  no_log: true
+  become: true
+
+- name: S'assurer que le service k3s-agent est actif et activé au démarrage
+  ansible.builtin.systemd:
+    name: "{{ k3s_service_agent }}"
+    state: started
+    enabled: true
+  become: true
+  ignore_errors: "{{ ansible_check_mode }}"
+

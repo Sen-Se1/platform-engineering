@@ -1,0 +1,43 @@
+---
+# Installation et configuration d'ArgoCD sur K3S via Helm (T3.4)
+- name: Ajouter le dépôt Helm ArgoCD
+  kubernetes.core.helm_repository:
+    name: argo
+    repo_url: "{{ argocd_helm_repo_url | default('https://argoproj.github.io/argo-helm') }}"
+  delegate_to: localhost
+  become: false
+
+- name: Créer le namespace ArgoCD
+  kubernetes.core.k8s:
+    name: "{{ argocd_namespace }}"
+    api_version: v1
+    kind: Namespace
+    state: present
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+  delegate_to: localhost
+  become: false
+
+- name: Installer ou mettre à jour ArgoCD via Helm
+  kubernetes.core.helm:
+    name: argocd
+    chart_ref: "{{ argocd_chart_ref }}"
+    release_namespace: "{{ argocd_namespace }}"
+    create_namespace: true
+    values_files:
+      - "{{ argocd_config_dir }}/values.yaml"
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+    wait: true
+    wait_timeout: 5m0s
+    state: present
+  delegate_to: localhost
+  become: false
+
+- name: Appliquer le manifeste Application ArgoCD
+  kubernetes.core.k8s:
+    state: present
+    src: "{{ argocd_config_dir }}/application.yaml"
+    namespace: "{{ argocd_namespace }}"
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+  delegate_to: localhost
+  become: false
+

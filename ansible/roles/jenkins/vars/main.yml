@@ -1,0 +1,3 @@
+---
+# Variables internes du rôle jenkins
+jenkins_config_dir: "{{ ansible_role_staging_dir }}/jenkins"

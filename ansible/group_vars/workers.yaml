@@ -1,0 +1,6 @@
+---
+# Variables spécifiques aux nœuds workers K3S — T3.1 / T3.3
+k3s_node_role: agent
+k3s_worker_labels:
+  - "app.kubernetes.io/environment=dev"
+  - "app.kubernetes.io/managed-by=ansible"

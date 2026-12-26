@@ -1,0 +1,17 @@
+---
+# Valeurs par défaut du rôle k3s (T3.2/T3.3)
+k3s_install_channel: stable
+k3s_install_script_url: https://get.k3s.io
+k3s_server_port: 6443
+k3s_server_host: "{{ hostvars[groups['masters'][0]]['ansible_host'] | default(groups['masters'][0] | default('127.0.0.1')) if 'masters' in groups and groups['masters'] | length > 0 else '127.0.0.1' }}"
+k3s_server_url: "https://{{ k3s_server_host }}:{{ k3s_server_port }}"
+k3s_config_dir: /etc/rancher/k3s
+k3s_node_token_path: /var/lib/rancher/k3s/server/node-token
+k3s_kubeconfig_remote_path: /etc/rancher/k3s/k3s.yaml
+k3s_kubeconfig_mode: '0644'
+k3s_wait_ready_retries: 20
+k3s_wait_ready_delay: 10
+k3s_disable:
+  - traefik
+k3s_registry_mirrors:
+  - "{{ harbor_host }}"

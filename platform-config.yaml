@@ -1,0 +1,84 @@
+# Source de vérité unique des conventions de nommage (T1.1)
+# Généré par le template Backstage "Platform Engineering".
+# Consommé par Ansible, Helm, pipelines CI/CD, GitOps et observabilité.
+
+app:
+  name: platform-engineering
+  description: Génère une Internal Developer Platform complète pour une application microservices Next.js / Express
+  owner: user:development/guest
+  environment: dev
+  domain: localhost
+  k3sClusterName: k3s-platform
+
+git:
+  provider: github
+  host: github.com
+  owner: platform-engineering
+  repoName: platform-engineering
+  repoUrl: https://github.com/platform-engineering/platform-engineering
+  docsRef: https://github.com/platform-engineering/platform-engineering/tree/main
+  visibility: public
+  defaultBranch: main
+
+ci:
+  primaryProvider: github-actions
+  generatedPipelines:
+    - github-actions
+    - gitlab-ci
+    - jenkins
+  slackChannel: #platform-notifications
+
+kubernetes:
+  namespace: platform-engineering-dev
+  argocdNamespace: argocd
+  components:
+    frontend:
+      name: platform-engineering-frontend
+      chartPath: charts/frontend
+      servicePort: 3000
+      replicas: 1
+    backend:
+      name: platform-engineering-backend
+      chartPath: charts/backend
+      servicePort: 4000
+      replicas: 1
+  labels:
+    app.kubernetes.io/part-of: platform-engineering
+    app.kubernetes.io/environment: dev
+    app.kubernetes.io/managed-by: argocd
+
+harbor:
+  host: harbor.local
+  project: platform-engineering
+  robotAccount: robotplatform-engineering-ci
+  images:
+    frontend: harbor.local/platform-engineering/platform-engineering-frontend:1.0.0
+    backend: harbor.local/platform-engineering/platform-engineering-backend:1.0.0
+
+vault:
+  kvMount: secret
+  pathPrefix: secret/data/platform/platform-engineering/dev
+  paths:
+    frontend: secret/data/platform/platform-engineering/dev/frontend
+    backend: secret/data/platform/platform-engineering/dev/backend
+  policyName: platform-engineering-dev-policy
+  kubernetesAuthRole: platform-engineering-dev
+
+sonar:
+  projectKeys:
+    frontend: platform-engineering-frontend
+    backend: platform-engineering-backend
+
+observability:
+  prometheus:
+    serviceMonitors:
+      - platform-engineering-frontend
+      - platform-engineering-backend
+  grafana:
+    dashboardUid: platform-engineering-dev-overview
+    datasource: Prometheus
+  opentelemetry:
+    collectorEndpoint: http://otel-collector.observability.svc.cluster.local:4317
+
+ingress:
+  frontendHost: platform-engineering.localhost

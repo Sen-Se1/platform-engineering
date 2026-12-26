@@ -1,0 +1,4 @@
+---
+# Variables internes du rôle common
+common_sysctl_conf: /etc/sysctl.d/99-k3s.conf
+common_containerd_conf: /etc/containerd/config.toml

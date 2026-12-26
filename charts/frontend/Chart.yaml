@@ -1,0 +1,13 @@
+apiVersion: v2
+name: platform-engineering-frontend
+description: Chart Helm pour le microservice frontend Next.js (platform-engineering)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - nextjs
+  - frontend
+  - platform-engineering
+maintainers:
+  - name: user:development/guest
+

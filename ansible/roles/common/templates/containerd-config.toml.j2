@@ -1,0 +1,11 @@
+# Configuration containerd (systemd cgroup + miroirs Harbor) — {{ k3s_cluster_name }}
+version = 2
+[plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc]
+  runtime_type = "io.containerd.runc.v2"
+  [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options]
+    SystemdCgroup = true
+[plugins."io.containerd.grpc.v1.cri".registry.mirrors]
+{% for mirror in k3s_registry_mirrors | default([]) %}
+  [plugins."io.containerd.grpc.v1.cri".registry.mirrors."{{ mirror }}"]
+    endpoint = ["https://{{ mirror }}"]
+{% endfor %}

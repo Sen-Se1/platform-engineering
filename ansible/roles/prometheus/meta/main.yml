@@ -1,0 +1,8 @@
+---
+galaxy_info:
+  author: Platform Engineering
+  description: Role Ansible prometheus de la plateforme (T3.2)
+  company: Internal Developer Platform
+  license: MIT
+  min_ansible_version: "2.15"
+dependencies: []

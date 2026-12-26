@@ -1,0 +1,22 @@
+# Values Helm Grafana — {{ app_name }} (T3.2/T3.4)
+adminUser: {{ grafana_admin_user }}
+adminPassword: "{{ vault_grafana_admin_password | default(lookup('env', 'GRAFANA_ADMIN_PASSWORD') | default('', true), true) }}"
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: {{ grafana_datasource }}
+        type: prometheus
+        url: http://prometheus-operated.monitoring.svc:9090
+        isDefault: true
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: platform
+        orgId: 1
+        folder: Platform
+        type: file
+        disableDeletion: false
+        options:
+          path: /var/lib/grafana/dashboards/platform

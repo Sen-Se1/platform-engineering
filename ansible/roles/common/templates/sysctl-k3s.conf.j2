@@ -1,0 +1,4 @@
+# Paramètres réseau requis par K3S / kubelet (T3.2)
+{% for key, value in common_sysctl.items() %}
+{{ key }} = {{ value }}
+{% endfor %}

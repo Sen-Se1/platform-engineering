@@ -1,0 +1,121 @@
+// Jenkinsfile déclaratif — platform-engineering
+pipeline {
+  agent any
+
+  environment {
+    APP_NAME       = "platform-engineering"
+    ENVIRONMENT    = "dev"
+    HARBOR_HOST    = "harbor.local"
+    HARBOR_PROJECT = "platform-engineering"
+    IMAGE_TAG      = "${env.GIT_COMMIT?.take(7) ?: env.BUILD_NUMBER}"
+    SLACK_CHANNEL  = "#platform-notifications"
+
+    // Credentials Jenkins requis (Manage Jenkins → Credentials)
+    HARBOR_CREDS   = credentials('harbor-robot-creds')
+    SONAR_TOKEN    = credentials('sonar-token')
+    VAULT_TOKEN    = credentials('vault-token')
+    GIT_CREDS      = credentials('gitops-token')
+    SLACK_WEBHOOK  = credentials('slack-webhook-url')
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Quality (Lint / Test / Build)') {
+      parallel {
+        stage('Frontend') {
+          steps {
+            dir('apps/frontend') {
+              sh 'npm ci || npm install'
+              sh 'npm run lint --if-present'
+              sh 'npm test --if-present'
+              sh 'npm run build --if-present'
+            }
+          }
+        }
+        stage('Backend') {
+          steps {
+            dir('apps/backend') {
+              sh 'npm ci || npm install'
+              sh 'npm run lint --if-present'
+              sh 'npm test --if-present'
+              sh 'npm run build --if-present'
+            }
+          }
+        }
+      }
+    }
+
+    stage('SonarQube Analysis') {
+      steps {
+        withSonarQubeEnv('SonarQube') {
+          sh """
+            sonar-scanner \
+              -Dsonar.projectKey=${APP_NAME} \
+              -Dsonar.sources=apps/frontend,apps/backend \
+              -Dsonar.login=${SONAR_TOKEN}
+          """
+        }
+      }
+    }
+
+    stage('Security Scans') {
+      steps {
+        sh 'trivy fs --format json --output trivy-fs-report.json --severity CRITICAL,HIGH --exit-code 0 . || true'
+        sh 'checkov -d . --framework helm,ansible,kubernetes -o cli -o sarif --output-file-path console,checkov-report.sarif || true'
+      }
+    }
+
+    stage('Build & Push Images (Harbor)') {
+      when {
+        branch 'main'
+      }
+      steps {
+        sh 'echo "$HARBOR_CREDS_PSW" | docker login "$HARBOR_HOST" -u "$HARBOR_CREDS_USR" --password-stdin'
+        sh """
+          for svc in frontend backend; do
+            IMG="${HARBOR_HOST}/${HARBOR_PROJECT}/${APP_NAME}-${svc}"
+            docker build -t "${IMG}:${IMAGE_TAG}" -t "${IMG}:latest" "apps/${svc}"
+            docker push "${IMG}:${IMAGE_TAG}"
+            docker push "${IMG}:latest"
+            trivy image --format json --output "trivy-image-${svc}.json" --severity CRITICAL,HIGH --exit-code 0 "${IMG}:${IMAGE_TAG}" || true
+          done
+        """
+      }
+    }
+
+    stage('Trigger GitOps (ArgoCD)') {
+      when {
+        branch 'main'
+      }
+      steps {
+        sh """
+          sed -i "s|tag: .*|tag: \\"${IMAGE_TAG}\\"|" charts/frontend/values-${ENVIRONMENT}.yaml || true
+          sed -i "s|tag: .*|tag: \\"${IMAGE_TAG}\\"|" charts/backend/values-${ENVIRONMENT}.yaml || true
+          git config user.name "platform-ci"
+          git config user.email "ci@platform.local"
+          git add charts/frontend/values-*.yaml charts/backend/values-*.yaml || true
+          git diff --cached --quiet || (git commit -m "chore(gitops): bump ${APP_NAME} image to ${IMAGE_TAG}" && git push origin HEAD:main)
+        """
+      }
+    }
+  }
+
+  post {
+    always {
+      archiveArtifacts artifacts: 'trivy-*.json,checkov-report.sarif,apps/*/coverage/**,apps/*/test-results/**', allowEmptyArchive: true
+      sh """
+        if [ -n "${SLACK_WEBHOOK}" ]; then
+          curl -s -X POST -H 'Content-type: application/json' \
+            --data "{\\"channel\\":\\"${SLACK_CHANNEL}\\",\\"text\\":\\"Jenkins ${APP_NAME} (${ENVIRONMENT}) — ${currentBuild.currentResult} — #${BUILD_NUMBER}\\"}" \
+            "${SLACK_WEBHOOK}"
+        fi
+      """
+    }
+  }
+}
+

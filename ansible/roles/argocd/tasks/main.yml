@@ -1,0 +1,37 @@
+---
+# Rôle argocd : rendu des configurations Jinja2 (T3.2 ; installation en T3.4)
+- name: Créer le répertoire de configuration argocd
+  ansible.builtin.file:
+    path: "{{ argocd_config_dir }}"
+    state: directory
+    mode: '0755'
+  when: ansible_connection == 'local'
+
+- name: Rendu de values.yaml (argocd)
+  ansible.builtin.template:
+    src: values.yaml.j2
+    dest: "{{ argocd_config_dir }}/values.yaml"
+    mode: '0644'
+  when: ansible_connection == 'local'
+  notify: Helm upgrade or install release
+  vars:
+    helm_release_name: argocd
+    helm_chart_ref: "{{ argocd_chart_ref }}"
+    helm_release_namespace: "{{ argocd_namespace }}"
+    helm_values_files:
+      - "{{ argocd_config_dir }}/values.yaml"
+
+- name: Rendu de application.yaml (argocd)
+  ansible.builtin.template:
+    src: application.yaml.j2
+    dest: "{{ argocd_config_dir }}/application.yaml"
+    mode: '0644'
+  when: ansible_connection == 'local'
+  notify: Apply Kubernetes manifest
+  vars:
+    manifest_definition: "{{ lookup('template', 'application.yaml.j2') }}"
+
+- name: Installer et configurer ArgoCD sur K3S
+  ansible.builtin.include_tasks: install.yml
+  when: k3s_cluster_ready | default(false) | bool
+  tags: [argocd, install]

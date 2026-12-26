@@ -1,0 +1,9 @@
+---
+# Valeurs par défaut du rôle vault (T3.2 ; déploiement en T3.4)
+vault_namespace: vault
+vault_chart_ref: hashicorp/vault
+vault_secret_path_prefix: "{{ vault_path_prefix }}"
+vault_policy: "{{ vault_policy_name }}"
+vault_k8s_auth_role: "{{ app_name }}-{{ app_environment }}"
+vault_addr: "{{ lookup('env', 'VAULT_ADDR') | default('http://vault.vault.svc.cluster.local:8200', true) }}"
+vault_token: "{{ vault_root_token | default(lookup('env', 'VAULT_ROOT_TOKEN') | default('', true), true) }}"

@@ -1,0 +1,7 @@
+---
+# Variables spécifiques au(x) nœud(s) master K3S — T3.1 / T3.3
+k3s_node_role: server
+k3s_server_extra_args:
+  - "--write-kubeconfig-mode=644"
+  - "--disable=traefik"
+k3s_schedule_workloads: false

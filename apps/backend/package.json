@@ -1,0 +1,18 @@
+{
+  "name": "platform-engineering-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend Express - Génère une Internal Developer Platform complète pour une application microservices Next.js / Express",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "lint": "node --check src/index.js && node --check src/app.js && node --check src/routes/health.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}

@@ -1,0 +1,24 @@
+---
+# Playbook dédié : déploiement du cluster K3S (3 nœuds)
+# Exécution : ansible-playbook -i inventories/hosts.ini playbooks/k3s.yaml
+- name: Vérifier la connectivité des nœuds K3S
+  hosts: k3s_cluster
+  gather_facts: true
+  tags: [check]
+  tasks:
+    - name: Ping des nœuds K3S
+      ansible.builtin.ping:
+
+- name: Préparer les nœuds et déployer K3S (1 master + 2 workers)
+  hosts: k3s_cluster
+  gather_facts: true
+  tags: [k3s]
+  vars:
+    ansible_role_staging_dir: "{{ playbook_dir }}/../generated"
+    k3s_kubeconfig_local_path: "{{ playbook_dir }}/../generated/kubeconfig"
+  roles:
+    - role: common
+      tags: [common]
+    - role: k3s
+      tags: [k3s]
+

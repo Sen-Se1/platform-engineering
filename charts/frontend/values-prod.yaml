@@ -1,0 +1,27 @@
+# Surcharge environnement : prod (frontend)
+replicaCount: 3
+environment: prod
+
+image:
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+
+ingress:
+  hosts:
+    - host: platform-engineering.localhost
+      paths:
+        - path: /
+          pathType: Prefix
+
+env:
+  NODE_ENV: production
+  NEXT_PUBLIC_API_URL: "http://platform-engineering-backend:4000"
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+

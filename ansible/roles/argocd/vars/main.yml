@@ -1,0 +1,3 @@
+---
+# Variables internes du rôle argocd
+argocd_config_dir: "{{ ansible_role_staging_dir }}/argocd"

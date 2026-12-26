@@ -1,0 +1,54 @@
+---
+# Variables communes (T3.1) — alignées sur platform-config.yaml (source de vérité unique).
+# Convention : préfixe par domaine (<domaine>_<nom>), jamais de secret en clair.
+app_name: platform-engineering
+app_description: Génère une Internal Developer Platform complète pour une application microservices Next.js / Express
+app_owner: user:development/guest
+app_environment: dev
+app_namespace: platform-engineering-dev
+app_domain: localhost
+k3s_cluster_name: k3s-platform
+k3s_master_ip: "{{ hostvars[groups['masters'][0]].get('ansible_host', '127.0.0.1') if groups.get('masters') else '127.0.0.1' }}"
+k3s_server_url: "https://{{ k3s_master_ip }}:6443"
+
+git_provider: github
+git_host: github.com
+git_owner: platform-engineering
+git_repo_name: platform-engineering
+ci_provider: github-actions
+slack_channel: #platform-notifications
+enable_slack_notifications: true
+
+harbor_host: harbor.local
+harbor_project: platform-engineering
+harbor_images:
+  frontend: harbor.local/platform-engineering/platform-engineering-frontend:1.0.0
+  backend: harbor.local/platform-engineering/platform-engineering-backend:1.0.0
+harbor_robot_account: robotplatform-engineering-ci
+
+vault_kv_mount: secret
+vault_path_prefix: secret/data/platform/platform-engineering/dev
+vault_policy_name: platform-engineering-dev-policy
+vault_kubernetes_auth_role: platform-engineering-dev
+
+sonar_project_keys:
+  frontend: platform-engineering-frontend
+  backend: platform-engineering-backend
+grafana_dashboard_uid: platform-engineering-dev-overview
+opentelemetry_collector_endpoint: http://otel-collector.observability.svc.cluster.local:4317
+
+# Connexion SSH (surchargeable via env ou inventories/hosts.local.ini)
+ansible_user: "{{ lookup('env', 'ANSIBLE_USER') | default('ubuntu', true) }}"
+ansible_ssh_private_key_file: "{{ lookup('env', 'ANSIBLE_SSH_KEY') | default('~/.ssh/id_ed25519', true) }}"
+
+# Secrets : résolus depuis ansible-vault (group_vars/secrets.yaml) ou variables d'environnement.
+# Ne jamais écrire de mot de passe ou de token dans ce fichier versionné.
+# Jeton de jointure K3S : ansible-vault (vault_k3s_node_token) ou env K3S_NODE_TOKEN
+k3s_node_token: "{{ vault_k3s_node_token | default(lookup('env', 'K3S_NODE_TOKEN') | default('', true), true) }}"
+
+# Rendu local des configurations Jinja2 des outils (T3.2)
+ansible_role_staging_dir: "{{ playbook_dir }}/generated"
+k3s_kubeconfig_path: /etc/rancher/k3s/k3s.yaml
+k3s_kubeconfig_local_path: "{{ playbook_dir }}/generated/kubeconfig"
+# Passé à true par le rôle K3S une fois le cluster opérationnel (T3.3)
+k3s_cluster_ready: false

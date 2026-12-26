@@ -1,0 +1,43 @@
+---
+# Installation et configuration de Prometheus sur K3S via Helm (T3.4)
+- name: Ajouter le dépôt Helm prometheus-community
+  kubernetes.core.helm_repository:
+    name: prometheus-community
+    repo_url: "{{ prometheus_helm_repo_url | default('https://prometheus-community.github.io/helm-charts') }}"
+  delegate_to: localhost
+  become: false
+
+- name: Créer le namespace Prometheus
+  kubernetes.core.k8s:
+    name: "{{ prometheus_namespace }}"
+    api_version: v1
+    kind: Namespace
+    state: present
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+  delegate_to: localhost
+  become: false
+
+- name: Installer ou mettre à jour Prometheus via Helm
+  kubernetes.core.helm:
+    name: prometheus
+    chart_ref: "{{ prometheus_chart_ref }}"
+    release_namespace: "{{ prometheus_namespace }}"
+    create_namespace: true
+    values_files:
+      - "{{ prometheus_config_dir }}/values.yaml"
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+    wait: true
+    wait_timeout: 5m0s
+    state: present
+  delegate_to: localhost
+  become: false
+
+- name: Appliquer le ServiceMonitor Prometheus
+  kubernetes.core.k8s:
+    state: present
+    src: "{{ prometheus_config_dir }}/servicemonitor.yaml"
+    namespace: "{{ prometheus_namespace }}"
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+  delegate_to: localhost
+  become: false
+

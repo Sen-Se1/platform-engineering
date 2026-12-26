@@ -1,0 +1,5 @@
+# Politique Snyk — dépendances frontend/backend
+version: v1.25.0
+ignore: {}
+patch: {}
+

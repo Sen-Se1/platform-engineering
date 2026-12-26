@@ -1,0 +1,53 @@
+---
+# Installation et configuration de HashiCorp Vault sur K3S via Helm (T3.4)
+- name: Ajouter le dépôt Helm HashiCorp
+  kubernetes.core.helm_repository:
+    name: hashicorp
+    repo_url: "{{ vault_helm_repo_url | default('https://helm.releases.hashicorp.com') }}"
+  delegate_to: localhost
+  become: false
+
+- name: Créer le namespace Vault
+  kubernetes.core.k8s:
+    name: "{{ vault_namespace }}"
+    api_version: v1
+    kind: Namespace
+    state: present
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+  delegate_to: localhost
+  become: false
+
+- name: Installer ou mettre à jour Vault via Helm
+  kubernetes.core.helm:
+    name: vault
+    chart_ref: "{{ vault_chart_ref }}"
+    release_namespace: "{{ vault_namespace }}"
+    create_namespace: true
+    values_files:
+      - "{{ vault_config_dir }}/values.yaml"
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+    wait: true
+    wait_timeout: 5m0s
+    state: present
+  delegate_to: localhost
+  become: false
+
+- name: Déployer la ConfigMap de politique HCL Vault
+  kubernetes.core.k8s:
+    state: present
+    kubeconfig: "{{ k3s_kubeconfig_local_path }}"
+    definition:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: vault-app-policy
+        namespace: "{{ vault_namespace }}"
+      data:
+        policy.hcl: "{{ lookup('file', vault_config_dir + '/policy.hcl') }}"
+  delegate_to: localhost
+  become: false
+
+- name: Configurer moteur KV, policies et auth Kubernetes Vault
+  ansible.builtin.include_tasks: configure.yml
+  when: vault_configure_api | default(false) | bool
+

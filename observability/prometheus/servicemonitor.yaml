@@ -1,0 +1,20 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: platform-engineering-services
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: platform-engineering
+    release: prometheus
+spec:
+  namespaceSelector:
+    matchNames:
+      - platform-engineering-dev
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: platform-engineering
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+

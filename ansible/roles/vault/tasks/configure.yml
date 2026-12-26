@@ -1,0 +1,69 @@
+---
+# Configuration automatisée de HashiCorp Vault via API HTTP (T8.1)
+# Active quand vault_configure_api: true et VAULT_TOKEN fourni
+- name: Activer le moteur de secrets KV v2 (secret/)
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/sys/mounts/{{ vault_kv_mount | default('secret') }}"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ vault_token }}"
+    body_format: json
+    body:
+      type: kv
+      options:
+        version: "2"
+    status_code: [204, 400]
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Créer/mettre à jour la politique ACL applicative Vault
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/sys/policies/acl/{{ vault_policy_name | default(app_name + '-' + app_environment + '-policy') }}"
+    method: PUT
+    headers:
+      X-Vault-Token: "{{ vault_token }}"
+    body_format: json
+    body:
+      policy: "{{ lookup('file', vault_config_dir + '/policy.hcl') }}"
+    status_code: [204]
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Activer la méthode d'authentification Kubernetes
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/sys/auth/kubernetes"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ vault_token }}"
+    body_format: json
+    body:
+      type: kubernetes
+    status_code: [204, 400]
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Configurer le rôle Kubernetes Auth pour l'application
+  ansible.builtin.uri:
+    url: "{{ vault_addr }}/v1/auth/kubernetes/role/{{ vault_k8s_auth_role | default(app_name + '-' + app_environment) }}"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ vault_token }}"
+    body_format: json
+    body:
+      bound_service_account_names:
+        - default
+        - "{{ app_name }}-frontend"
+        - "{{ app_name }}-backend"
+      bound_service_account_namespaces:
+        - "{{ app_namespace | default(app_name + '-' + app_environment) }}"
+      policies:
+        - "{{ vault_policy_name | default(app_name + '-' + app_environment + '-policy') }}"
+      ttl: "1h"
+    status_code: [204]
+  delegate_to: localhost
+  become: false
+  no_log: true
+

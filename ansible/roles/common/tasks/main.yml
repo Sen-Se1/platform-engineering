@@ -1,0 +1,71 @@
+---
+# Rôle common : prérequis OS des nœuds + configuration commune du contrôleur (T3.2)
+- name: Installer les paquets système requis
+  ansible.builtin.package:
+    name: "{{ common_packages }}"
+    state: present
+  when: ansible_connection != 'local'
+  become: true
+
+- name: Désactiver le swap (prérequis kubelet)
+  ansible.builtin.command: swapoff -a
+  changed_when: true
+  when:
+    - ansible_connection != 'local'
+    - common_disable_swap | bool
+  become: true
+
+- name: Commenter le swap dans /etc/fstab
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^([^#].*?\sswap\s)'
+    line: '# \1'
+    backrefs: true
+  when:
+    - ansible_connection != 'local'
+    - common_disable_swap | bool
+  become: true
+
+- name: Charger les modules noyau requis
+  ansible.builtin.command: modprobe {{ item }}
+  loop: "{{ common_kernel_modules }}"
+  changed_when: false
+  when: ansible_connection != 'local'
+  become: true
+  notify: Reload systemd daemon
+
+- name: Écrire la configuration sysctl K3S
+  ansible.builtin.template:
+    src: sysctl-k3s.conf.j2
+    dest: "{{ common_sysctl_conf }}"
+    mode: '0644'
+  when: ansible_connection != 'local'
+  become: true
+  notify: Reload sysctl
+
+- name: Écrire la configuration containerd
+  ansible.builtin.template:
+    src: containerd-config.toml.j2
+    dest: "{{ common_containerd_conf }}"
+    mode: '0644'
+  when:
+    - ansible_connection != 'local'
+    - common_configure_containerd | bool
+  become: true
+  notify: Restart containerd
+
+- name: Créer le répertoire de configuration du contrôleur
+  ansible.builtin.file:
+    path: "{{ ansible_role_staging_dir }}/common"
+    state: directory
+    mode: '0755'
+  when: ansible_connection == 'local'
+
+- name: Rendu du kubeconfig local lorsque le cluster est prêt
+  ansible.builtin.template:
+    src: "{{ role_path }}/../../templates/kubeconfig.j2"
+    dest: "{{ k3s_kubeconfig_local_path }}"
+    mode: '0600'
+  when:
+    - ansible_connection == 'local'
+    - k3s_cluster_ready | default(false) | bool

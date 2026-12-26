@@ -1,0 +1,37 @@
+---
+# Configuration automatique de SonarQube via API HTTP (T9.1)
+# Active quand sonarqube_configure_api: true
+- name: Créer les projets SonarQube (frontend et backend)
+  ansible.builtin.uri:
+    url: "{{ sonarqube_url }}/api/projects/create"
+    method: POST
+    user: "{{ sonarqube_admin_user | default('admin') }}"
+    password: "{{ sonarqube_admin_password }}"
+    force_basic_auth: true
+    body_format: form-urlencoded
+    body:
+      name: "{{ item }}"
+      project: "{{ item }}"
+    status_code: [200, 400]
+  loop:
+    - "{{ app_name }}-frontend"
+    - "{{ app_name }}-backend"
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Générer un token d'analyse CI/CD SonarQube
+  ansible.builtin.uri:
+    url: "{{ sonarqube_url }}/api/user_tokens/generate"
+    method: POST
+    user: "{{ sonarqube_admin_user | default('admin') }}"
+    password: "{{ sonarqube_admin_password }}"
+    force_basic_auth: true
+    body_format: form-urlencoded
+    body:
+      name: "{{ app_name }}-ci-token"
+    status_code: [200, 400]
+  delegate_to: localhost
+  become: false
+  no_log: true
+

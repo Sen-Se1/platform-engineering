@@ -1,0 +1,155 @@
+# Descripteurs Backstage générés (T2.4)
+# Un seul fichier multi-documents enregistré automatiquement par catalog:register.
+# Toutes les entités pointent vers la racine du dépôt (mkdocs.yml + docs/) via techdocs-ref: url:...
+# (dir:. serait résolu relativement à backstage.io/source-location, qui varie par composant).
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: platform-engineering
+  description: Génère une Internal Developer Platform complète pour une application microservices Next.js / Express
+  annotations:
+    backstage.io/techdocs-ref: url:https://github.com/platform-engineering/platform-engineering/tree/main
+    backstage.io/source-location: url:https://github.com/platform-engineering/platform-engineering
+  tags:
+    - platform-engineering
+    - github
+    - github-actions
+spec:
+  owner: user:development/guest
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: platform-engineering-frontend
+  description: Microservice frontend Next.js de platform-engineering
+  annotations:
+    backstage.io/techdocs-ref: url:https://github.com/platform-engineering/platform-engineering/tree/main
+    backstage.io/source-location: url:https://github.com/platform-engineering/platform-engineering/tree/main/apps/frontend
+    backstage.io/kubernetes-namespace: platform-engineering-dev
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/part-of=platform-engineering,app.kubernetes.io/component=frontend
+  tags:
+    - nextjs
+    - frontend
+spec:
+  type: website
+  lifecycle: experimental
+  owner: user:development/guest
+  system: platform-engineering
+  dependsOn:
+    - component:default/platform-engineering-backend
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: platform-engineering-backend
+  description: Microservice backend Express de platform-engineering
+  annotations:
+    backstage.io/techdocs-ref: url:https://github.com/platform-engineering/platform-engineering/tree/main
+    backstage.io/source-location: url:https://github.com/platform-engineering/platform-engineering/tree/main/apps/backend
+    backstage.io/kubernetes-namespace: platform-engineering-dev
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/part-of=platform-engineering,app.kubernetes.io/component=backend
+  tags:
+    - express
+    - backend
+    - nodejs
+spec:
+  type: service
+  lifecycle: experimental
+  owner: user:development/guest
+  system: platform-engineering
+  providesApis:
+    - platform-engineering-api
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: platform-engineering-api
+  description: API REST du backend platform-engineering
+  annotations:
+    backstage.io/techdocs-ref: url:https://github.com/platform-engineering/platform-engineering/tree/main
+    backstage.io/source-location: url:https://github.com/platform-engineering/platform-engineering/tree/main/apps/backend
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: user:development/guest
+  system: platform-engineering
+  definition: |
+    openapi: 3.0.0
+    info:
+      title: platform-engineering API
+      version: 1.0.0
+      description: API REST exposée par le microservice Express platform-engineering-backend
+    paths:
+      /:
+        get:
+          summary: Métadonnées du service
+          responses:
+            '200':
+              description: Service actif
+      /health:
+        get:
+          summary: Liveness / healthcheck
+          responses:
+            '200':
+              description: OK
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/Health'
+      /ready:
+        get:
+          summary: Readiness check
+          responses:
+            '200':
+              description: Prêt à servir le trafic
+            '503':
+              description: Démarrage en cours
+    components:
+      schemas:
+        Health:
+          type: object
+          properties:
+            status:
+              type: string
+              example: ok
+            service:
+              type: string
+            uptime:
+              type: number
+            timestamp:
+              type: string
+              format: date-time
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: platform-engineering-harbor
+  description: Projet Harbor privé platform-engineering pour les images Docker
+  annotations:
+    backstage.io/techdocs-ref: url:https://github.com/platform-engineering/platform-engineering/tree/main
+    backstage.io/source-location: url:https://github.com/platform-engineering/platform-engineering
+  tags:
+    - harbor
+    - registry
+spec:
+  type: docker-registry
+  lifecycle: experimental
+  owner: user:development/guest
+  system: platform-engineering
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: platform-engineering-vault
+  description: Secrets centralisés Vault pour platform-engineering
+  annotations:
+    backstage.io/techdocs-ref: url:https://github.com/platform-engineering/platform-engineering/tree/main
+    backstage.io/source-location: url:https://github.com/platform-engineering/platform-engineering
+  tags:
+    - vault
+    - secrets
+spec:
+  type: vault-secrets
+  lifecycle: experimental
+  owner: user:development/guest
+  system: platform-engineering

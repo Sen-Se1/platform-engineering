@@ -1,0 +1,11 @@
+# Values Helm ArgoCD — {{ app_name }} (T3.2/T3.4)
+global:
+  domain: argocd.{{ app_domain }}
+server:
+  service:
+    type: ClusterIP
+application:
+  source:
+    repoURL: {{ argocd_repo_url }}
+    targetRevision: {{ argocd_target_revision }}
+    path: {{ argocd_apps_path }}

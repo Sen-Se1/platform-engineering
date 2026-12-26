@@ -1,0 +1,37 @@
+---
+# Rôle prometheus : rendu des configurations Jinja2 (T3.2 ; installation en T3.4)
+- name: Créer le répertoire de configuration prometheus
+  ansible.builtin.file:
+    path: "{{ prometheus_config_dir }}"
+    state: directory
+    mode: '0755'
+  when: ansible_connection == 'local'
+
+- name: Rendu de values.yaml (prometheus)
+  ansible.builtin.template:
+    src: values.yaml.j2
+    dest: "{{ prometheus_config_dir }}/values.yaml"
+    mode: '0644'
+  when: ansible_connection == 'local'
+  notify: Helm upgrade or install release
+  vars:
+    helm_release_name: prometheus
+    helm_chart_ref: "{{ prometheus_chart_ref }}"
+    helm_release_namespace: "{{ prometheus_namespace }}"
+    helm_values_files:
+      - "{{ prometheus_config_dir }}/values.yaml"
+
+- name: Rendu de servicemonitor.yaml (prometheus)
+  ansible.builtin.template:
+    src: servicemonitor.yaml.j2
+    dest: "{{ prometheus_config_dir }}/servicemonitor.yaml"
+    mode: '0644'
+  when: ansible_connection == 'local'
+  notify: Apply Kubernetes manifest
+  vars:
+    manifest_definition: "{{ lookup('template', 'servicemonitor.yaml.j2') }}"
+
+- name: Installer et configurer Prometheus sur K3S
+  ansible.builtin.include_tasks: install.yml
+  when: k3s_cluster_ready | default(false) | bool
+  tags: [prometheus, install]
